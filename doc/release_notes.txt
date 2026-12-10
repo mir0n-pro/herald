@@ -1,6 +1,14 @@
 Herald 2.0
 Herald -- messaging, dataKeep, tp-activemq, tp-kafka, tp-redis, tp-sqns, tp-kinesis
 
+v2.0.2-2612.0919  v2.0.2 -- a rod-id per slot; the retry meters by slot
+    :Feature:     the default rod-id names the slot too: <app>.<instanceNo>.<slot>
+    :Feature:     the send retry meters (the backoff and the dropped messages) are tagged with the slot
+    :Doc:         README.md
+                  doc\Herald.MessagingBus.md
+                  doc\Herald.MessagingBus.ContinuingDev.md
+    Components:   messaging
+
 v2.0.1-2610.2221  v2.0.1 -- Herald's own configuration names; a time limit for a message on ActiveMQ
     :Config:      the bus configuration is read under herald (was esquire): the shared topology at
                   herald.messaging-bus, a service's bus at herald.<key>.messaging-bus

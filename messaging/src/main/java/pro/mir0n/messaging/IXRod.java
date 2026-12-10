@@ -79,7 +79,7 @@ public interface IXRod {
         setWorker(worker);
     }
 
-    /** This leg's rod-id (the per-instance id {@code <app>.<instanceNo>} from the leg identity), or null when the
+    /** This leg's rod-id ({@code <app>.<instanceNo>.<slot>} by default, unique per slot within a bus), or null when the
      *  rod has no identity (an in-process / disabled / info rod). A broadcast consumer reads it to tell its OWN
      *  publications apart from a peer instance's: a received event's {@link RodEvent#rodId()} is the publishing
      *  leg's rod-id, so {@code event.rodId().equals(thisRod.rodId())} marks a self-message. */

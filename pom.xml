@@ -6,8 +6,9 @@
 
     <groupId>pro.mir0n</groupId>
     <artifactId>herald-parent</artifactId>
-<!--xxx: we need a stable parent version to be referenced correctly -->
-    <version>2.0.0</version>
+<!--xxx: the one version of every Herald pom is ${revision}, below; the flatten plugin writes the number
+    into each pom it installs or publishes, so a consumer never reads the property -->
+    <version>${revision}</version>
     <packaging>pom</packaging>
 
     <name>Herald</name>
@@ -52,10 +53,13 @@
    Herald is a single Product but it has a set of projects.
    They might have their own versioning
 -->
-        <herald.version>2.0.1</herald.version>
+        <revision>2.0.2</revision>
+<!--
+        <herald.version>2.0.2</herald.version>
         <messaging.version>${herald.version}</messaging.version>
         <dataKeep.version>${herald.version}</dataKeep.version>
         <tp.version>${herald.version}</tp.version>
+-->
 
         <!-- Armoury sits upstream: utils is the bottom of the stack, and carries the meter / trace
              facades under pro.mir0n.o11y. -->
@@ -157,15 +161,13 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${maven.surefire.version}</version>
             </plugin>
-            <!--xxx: the parent stays at its own version while the projects move on herald.version, so a
-                published pom must not need it: flatten writes the real versions in and drops the parent -->
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>flatten-maven-plugin</artifactId>
                 <version>${flatten.version}</version>
                 <configuration>
-                    <flattenMode>oss</flattenMode>
-                    <outputDirectory>${project.build.directory}</outputDirectory>
+                    <updatePomFile>true</updatePomFile>
+                    <flattenMode>resolveCiFriendliesOnly</flattenMode>
                 </configuration>
                 <executions>
                     <execution>
@@ -184,7 +186,7 @@
                     </execution>
                 </executions>
             </plugin>
-            <!--xxx: the parent is not published: the registry takes its version only once -->
+<!--
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-deploy-plugin</artifactId>
@@ -193,6 +195,7 @@
                     <skip>true</skip>
                 </configuration>
             </plugin>
+-->
             <!-- Code coverage: prepare-agent instruments the forked test JVM (surefire), so every test that
                  runs in it is measured: the unit tests and the in-JVM Testcontainers / @SpringBootTest
                  ones alike. One report per project at target/site/jacoco/index.html. -->

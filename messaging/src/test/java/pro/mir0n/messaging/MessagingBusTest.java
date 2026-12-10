@@ -36,6 +36,16 @@ class MessagingBusTest {
     }
 
     @Test
+    void rodIdDefault_isTheInstanceIdAndTheSlot() {
+        MessagingBus bus = new MessagingBus();
+        bus.init(env("audit", "audit-x", "audit", "SERVER", true));
+
+        assertThat(bus.rodIdDefault("claims")).startsWith("test-svc.").endsWith(".claims");
+        assertThat(bus.rodIdDefault("biz")).isNotEqualTo(bus.rodIdDefault("claims"));
+        assertThat(bus.rodIdDefault(null)).startsWith("test-svc.").doesNotEndWith(".");
+    }
+
+    @Test
     void getXRod_throwsForABusTheServiceNeverDeclared() {
         // #17: asking for a bus that was never built is a wiring bug -> hard fail, NOT a silent OFF no-op.
         MessagingBus bus = new MessagingBus();

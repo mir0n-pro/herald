@@ -26,6 +26,7 @@
  * 08/26/2026 mir0n  parseBackoff takes the BusIdentity and REFUSES the leg on a step that does not parse, naming
  *                   it; a blank spec still yields the single 1s step
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
+ * 12/09/2026 mir0n  v2.0.2 -- retryBackoff and retryDropped pass the leg's slot id
  */
 package pro.mir0n.messaging.xrod.impl.sublayer;
 
@@ -218,14 +219,14 @@ public final class SendRetrySublayer implements ISessionSublayer {
 
     /** Log that a failed send is held for the backoff. */
     private void held(int attempts, long backoffMs, RodEvent event) {
-        RodObserverHolder.meters().retryBackoff(identity.busId(), backoffMs);   // (O1/T5)
+        RodObserverHolder.meters().retryBackoff(identity.busId(), identity.slotId(), backoffMs);   // (O1/T5)
         msgAudit.warn("send-retry[{}]: send failed (transport DOWN) -- holding {} (attempt {}, next retry in {}ms) -- kind={}, entityId={}",
                 identity.rodId(), event.applMsgId(), attempts, backoffMs, event.kind(), event.entityId());
     }
 
     /** Give up on the held event (the fallback): note it and let the worker move on. */
     private void drop(int afterAttempts, RodEvent event) {
-        RodObserverHolder.meters().retryDropped(identity.busId(), event.msgType());   // (O1/T5)
+        RodObserverHolder.meters().retryDropped(identity.busId(), identity.slotId(), event.msgType());   // (O1/T5)
         msgAudit.warn("send-retry[{}]: send failed after {} attempts -- DROPPING {} -- kind={}, entityId={}",
                 identity.rodId(), afterAttempts, event.applMsgId(), event.kind(), event.entityId());
         // Also surface the drop on the MAIN app log: msgAudit rides the msg-log channel, which is OFF in

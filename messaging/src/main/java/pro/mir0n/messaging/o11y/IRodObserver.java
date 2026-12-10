@@ -13,6 +13,8 @@
  *                   (concern separation); only the object / holder / registrar / umbrella switch are unified.
  * 08/26/2026 mir0n  registerTransportUp forwarded to the meters, and to IRodMeters.NOOP when unobserved
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
+ * 12/09/2026 mir0n  v2.0.2 -- retryBackoff / retryDropped take the slot id, forwarded to the meters and to
+ *                   IRodMeters.NOOP
  */
 package pro.mir0n.messaging.o11y;
 
@@ -59,11 +61,11 @@ public interface IRodObserver extends IRodTracer, IRodMeters {
             @Override public void error(String busId, String slotId, String msgType, String leg) {
                 meters.error(busId, slotId, msgType, leg);
             }
-            @Override public void retryBackoff(String busId, long backoffMs) {
-                meters.retryBackoff(busId, backoffMs);
+            @Override public void retryBackoff(String busId, String slotId, long backoffMs) {
+                meters.retryBackoff(busId, slotId, backoffMs);
             }
-            @Override public void retryDropped(String busId, String msgType) {
-                meters.retryDropped(busId, msgType);
+            @Override public void retryDropped(String busId, String slotId, String msgType) {
+                meters.retryDropped(busId, slotId, msgType);
             }
             @Override public void registerFeedDepth(String busId, String slotId, java.util.function.IntSupplier depth) {
                 meters.registerFeedDepth(busId, slotId, depth);
@@ -111,11 +113,11 @@ public interface IRodObserver extends IRodTracer, IRodMeters {
         @Override public void error(String busId, String slotId, String msgType, String leg) {
             IRodMeters.NOOP.error(busId, slotId, msgType, leg);
         }
-        @Override public void retryBackoff(String busId, long backoffMs) {
-            IRodMeters.NOOP.retryBackoff(busId, backoffMs);
+        @Override public void retryBackoff(String busId, String slotId, long backoffMs) {
+            IRodMeters.NOOP.retryBackoff(busId, slotId, backoffMs);
         }
-        @Override public void retryDropped(String busId, String msgType) {
-            IRodMeters.NOOP.retryDropped(busId, msgType);
+        @Override public void retryDropped(String busId, String slotId, String msgType) {
+            IRodMeters.NOOP.retryDropped(busId, slotId, msgType);
         }
         @Override public void registerFeedDepth(String busId, String slotId, java.util.function.IntSupplier depth) {
             IRodMeters.NOOP.registerFeedDepth(busId, slotId, depth);

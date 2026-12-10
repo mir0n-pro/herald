@@ -33,8 +33,8 @@ class RodObserverHolderTest {
         IRodObserver.NOOP.sendDuration("audit-c", "slot", "MoveCmd", 1234L);
         IRodObserver.NOOP.received("audit-c", "slot", "MoveCmd");
         IRodObserver.NOOP.error("audit-c", "slot", "MoveCmd", "send");
-        IRodObserver.NOOP.retryBackoff("audit-c", 1000L);
-        IRodObserver.NOOP.retryDropped("audit-c", "MoveCmd");
+        IRodObserver.NOOP.retryBackoff("audit-c", "audit", 1000L);
+        IRodObserver.NOOP.retryDropped("audit-c", "audit", "MoveCmd");
         IRodObserver.NOOP.registerFeedDepth("audit-c", "slot", () -> 0);
         IRodObserver.NOOP.registerRetryHeld("audit-c", "slot", () -> 0);
     }
@@ -87,9 +87,9 @@ class RodObserverHolderTest {
             }
             @Override public void error(String busId, String slotId, String msgType, String leg) {
             }
-            @Override public void retryBackoff(String busId, long backoffMs) {
+            @Override public void retryBackoff(String busId, String slotId, long backoffMs) {
             }
-            @Override public void retryDropped(String busId, String msgType) {
+            @Override public void retryDropped(String busId, String slotId, String msgType) {
             }
             @Override public void registerFeedDepth(String busId, String slotId, java.util.function.IntSupplier depth) {
             }
@@ -167,8 +167,8 @@ class RodObserverHolderTest {
         @Override public void sendDuration(String b, String s, String m, long n) { }
         @Override public void received(String b, String s, String m) { }
         @Override public void error(String b, String s, String m, String leg) { }
-        @Override public void retryBackoff(String b, long ms) { }
-        @Override public void retryDropped(String b, String m) { }
+        @Override public void retryBackoff(String b, String s, long ms) { }
+        @Override public void retryDropped(String b, String s, String m) { }
         @Override public void registerFeedDepth(String b, String s, java.util.function.IntSupplier d) { }
         @Override public void registerRetryHeld(String b, String s, java.util.function.IntSupplier h) { }
         @Override public void registerTransportUp(String b, java.util.function.IntSupplier u) { }

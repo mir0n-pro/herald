@@ -25,6 +25,7 @@
  *                   (was EsqUtils.instanceNo()); the bus no longer imports anything Esquire
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
  * 10/19/2026 mir0n  v2.0.1 -- the javadoc and the comments name the bus refs herald.<key>.messaging-bus
+ * 12/09/2026 mir0n  v2.0.2 -- the default rod-id is <app>.<instanceNo>.<slot> (rodIdDefault(slotId))
  */
 package pro.mir0n.messaging;
 
@@ -246,7 +247,7 @@ public class MessagingBus implements AutoCloseable {
             throw new IllegalStateException("messaging-bus[" + busKey + "]: bus-id=" + busId + " slot-id=" + slotId
                     + " declares role=" + role + " but no leg defines it -- the topology must define a bus a service uses");
         }
-        XRodParams eff = base.withBus(busId, slotId, instanceId());
+        XRodParams eff = base.withBus(busId, slotId, rodIdDefault(slotId));
         IXRod rod = resolveRod(eff.rodClassOr(DEFAULT_ROD_CLASS));
         rod.validate(eff);                          // fail-fast on this x-rod's required leg params
         rod.configure(eff, role, objectMapper);
@@ -305,8 +306,16 @@ public class MessagingBus implements AutoCloseable {
         return ret;
     }
 
-    /** The default rod-id when a leg sets none: the per-instance id {@code <app>.<instanceNo>} (each replica owns
-     *  a distinct rod-id, so an R&R CLIENT's {@code RodID} selector isolates its own responses). */
+    //xxx: the slot keeps the rod-id unique within the bus when one process runs two slots of it -- two CLIENT
+    // legs with one rod-id would take each other's responses
+    String rodIdDefault(String slotId) {
+        String ret = instanceId();
+        if (slotId != null && !slotId.isBlank()) {
+            ret = ret + "." + slotId;
+        }
+        return ret;
+    }
+
     private String instanceId() {
         String app = environment.getProperty("spring.application.name");
         return (app != null ? app : "") + "." + HostId.instanceNo();

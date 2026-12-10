@@ -5,13 +5,12 @@
     <parent>
         <groupId>pro.mir0n</groupId>
         <artifactId>herald-parent</artifactId>
-<!--xxx: we need a stable parent version to be referenced correctly -->
-        <version>2.0.0</version>
+<version>${revision}</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>herald-tp-kafka</artifactId>
-    <version>${tp.version}</version>
+    <!--version>${tp.version}</version-->
 
     <name>tp-kafka</name>
     <description>Transport provider (tp) -- Kafka. Generic publish/consume over the transport seam.</description>
@@ -21,7 +20,7 @@
         <dependency>
             <groupId>pro.mir0n</groupId>
             <artifactId>herald-messaging</artifactId>
-            <version>${messaging.version}</version>
+            <version>${project.version}</version>
         </dependency>
 
         <!-- KafkaTemplate + ConsumerFactory + listener container -->

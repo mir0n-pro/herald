@@ -14,6 +14,8 @@
  * 08/26/2026 mir0n  registerTransportUp(busId, IntSupplier) added -- the transport-state gauge, registered once
  *                   per bus; NOOP implementation alongside
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
+ * 12/09/2026 mir0n  v2.0.2 -- retryBackoff(busId, slotId, backoffMs) and retryDropped(busId, slotId, msgType):
+ *                   tagged with slot; NOOP alongside
  */
 package pro.mir0n.messaging.o11y;
 
@@ -44,12 +46,12 @@ public interface IRodMeters {
     void error(String busId, String slotId, String msgType, String leg);
 
     /** The send-retry sublayer held a failed send for a backoff: record {@code messaging.retry.backoff}
-     *  ({@code backoffMs}). Tag: bus-id. */
-    void retryBackoff(String busId, long backoffMs);
+     *  ({@code backoffMs}). Tags: bus-id / slot. */
+    void retryBackoff(String busId, String slotId, long backoffMs);
 
     /** The send-retry sublayer gave up on a held send (max attempts): bump {@code messaging.retry.dropped}.
-     *  Tags: bus-id / msgType. */
-    void retryDropped(String busId, String msgType);
+     *  Tags: bus-id / slot / msgType. */
+    void retryDropped(String busId, String slotId, String msgType);
 
     /** Register {@code messaging.feed.depth} as a gauge over {@code depth} (the transmit feed's live size),
      *  called ONCE when the engine builds its feed. Tags: bus-id / slot. */
@@ -77,9 +79,9 @@ public interface IRodMeters {
         }
         @Override public void error(String busId, String slotId, String msgType, String leg) {
         }
-        @Override public void retryBackoff(String busId, long backoffMs) {
+        @Override public void retryBackoff(String busId, String slotId, long backoffMs) {
         }
-        @Override public void retryDropped(String busId, String msgType) {
+        @Override public void retryDropped(String busId, String slotId, String msgType) {
         }
         @Override public void registerFeedDepth(String busId, String slotId, IntSupplier depth) {
         }

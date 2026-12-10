@@ -1,5 +1,17 @@
 herald messaging framework classes -- pro.mir0n.messaging
 
+12/09/2026 mir0n  v2.0.2 -- a rod-id per slot; the retry meters by slot
+MessagingBus
+  - v2.0.2 -- the default rod-id is <app>.<instanceNo>.<slot> (rodIdDefault(slotId))
+o11y.IRodMeters
+  - v2.0.2 -- retryBackoff(busId, slotId, backoffMs) and retryDropped(busId, slotId, msgType):
+    tagged with slot; NOOP alongside
+o11y.IRodObserver
+  - v2.0.2 -- retryBackoff / retryDropped take the slot id, forwarded to the meters and to
+    IRodMeters.NOOP
+xrod.impl.sublayer.SendRetrySublayer
+  - v2.0.2 -- retryBackoff and retryDropped pass the leg's slot id
+
 10/22/2026 mir0n  v2.0.1 -- the configuration keys named after Herald
 BusConstants
   - CONFIG_ROOT = "herald" (was "esquire"): the shared catalog binds at herald.messaging-bus, a service's

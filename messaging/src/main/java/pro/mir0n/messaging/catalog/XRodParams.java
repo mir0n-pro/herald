@@ -71,7 +71,7 @@ public record XRodParams(String busId, String slotId, Map<String, Object> raw) {
     }
 
     /** Fold in the leg identity the frontend resolved: bus-id / slot-id from the ref, and an unset/blank
-     *  rod-id defaulted to {@code rodIdDefault} (the per-instance id {@code <app>.<instanceNo>}). Returns a copy. */
+     *  rod-id defaulted to {@code rodIdDefault} ({@code <app>.<instanceNo>.<slot>}, unique per slot within a bus). Returns a copy. */
     public XRodParams withBus(String busId, String slotId, String rodIdDefault) {
         Map<String, Object> r = new LinkedHashMap<>(raw != null ? raw : Map.of());
         Object rid = r.get("rod-id");

@@ -53,8 +53,8 @@ class XRodSendFailureTest {
         @Override public void error(String busId, String slotId, String msgType, String leg) {
             errors.add(leg);
         }
-        @Override public void retryBackoff(String busId, long backoffMs) { }
-        @Override public void retryDropped(String busId, String msgType) { }
+        @Override public void retryBackoff(String busId, String slotId, long backoffMs) { }
+        @Override public void retryDropped(String busId, String slotId, String msgType) { }
         @Override public void registerFeedDepth(String busId, String slotId, IntSupplier depth) { }
         @Override public void registerRetryHeld(String busId, String slotId, IntSupplier held) { }
         @Override public void registerTransportUp(String busId, IntSupplier up) { }

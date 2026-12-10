@@ -66,6 +66,13 @@ an addressed form -- per known peer, or a node whose consumers do not select.
 - **Per-leg "no peer yet" vs "peer dead".** The real fix for the SERVER consumer leg: hold the consumer-leg
   indicator NEUTRAL until the alive protocol has seen at least one peer (a CLIENT arrives), then treat silence
   as DOWN. Same idea for a broadcast CLIENT once consumer-leg health is brought back in.
+- **An R&R SERVER with no client reads DOWN.** A SERVER sends no keep-alive of its own: its send leg moves only
+  when it answers a TestRequest or a command. With no client on the bus nothing comes in, nothing goes out, and
+  the leg ages out to DOWN at `alive-timeout`. A service that puts the bus in its readiness then reports not
+  ready while it is healthy. Esquire met it on its first cloud deploy of a SERVER, where the deploy waited for
+  the server before it installed the client; the deploy now installs the client first. It is the same "no peer
+  yet" case as above, on the send leg, and the fix is the same: hold the SERVER's leg NEUTRAL until its first
+  client.
 - **Broadcast consumer heartbeat chatter.** Because a broadcast CLIENT auto-opens a producer leg, broadcast
   consumers (bizTree / kcMaster) publish heartbeats onto `esquire.entity`; every other consumer receives and
   ignores them (minor at a 10s cadence). When consumer-leg health returns, the producer leg on a pure consumer
@@ -318,8 +325,9 @@ completion). A long-running R&R command's status / progress / completion-and-tim
 protocol -- so R&R reply-timeout resilience (this item) and the async-command protocol (item 6) are the SAME body
 of R&R continuing-dev work and should be designed together.
 
-(The rod-id **uniqueness** direction was REJECTED -- rod-id is unique by default via StatefulSet ordinals, a
-manual override is a deliberate expert choice; see `doc/Esquire.Q&A.md`.)
+(The rod-id **uniqueness** direction was REJECTED -- rod-id is unique by default: the StatefulSet ordinal
+keeps replicas apart and the slot keeps the slots of one bus apart (`<app>.<instanceNo>.<slot>`); a manual
+override is a deliberate expert choice; see `doc/Esquire.Q&A.md`.)
 
 ---
 
@@ -1034,6 +1042,18 @@ on its own, but no running system uses the bus without Esquire around it.
 **The fuller form.** A lab: minimal services that load only the messaging layer, so the bus can be run,
 loaded and measured with no Esquire present. It is not part of v2.0.0. Herald plans it and sets its time on
 its own schedule.
+
+---
+
+## 26. One version for every pom, the CI-friendly way Armoury uses: DONE (2.0.2)
+
+Herald has the setup Armoury has since 2.0.1. The parent defines `<revision>`, and the parent and every project
+use `${revision}` as their version; a project names a sibling at `${project.version}`. The flatten plugin, in
+`resolveCiFriendliesOnly` mode, replaces only that property, so a published pom is the pom in git with the number
+filled in. A version bump is one line in the parent.
+
+The cost: the parent is published again at every version, and the per-project version properties are gone.
+Every project moves on one number.
 
 ---
 

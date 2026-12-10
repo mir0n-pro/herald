@@ -130,10 +130,13 @@ buses it uses inline:
 2. **Resolve the leg params** -- `MessagingBusCatalog.find(bus-id, slot-id)` gives the BASE `XRodParams`; a
    service-level `x-rod` on the ref merges over it (see [the parameter model](#configuration-and-the-parameter-model)). A bus a service uses with a `role` but NO leg **fails fast** -- the topology must define it.
 3. **Default the rod-id** -- `withBus(bus-id, slot-id, instanceId)` folds the identity in and defaults an
-   unset/blank `rod-id` to the per-instance id `<app>.<instanceNo>` (`spring.application.name` + the
-   instance number, parsed from this pod/container's host name -- the StatefulSet ordinal in k8s, a
-   `hostname: <app>-N` in Docker), so each sharded replica owns a distinct rod-id and a CLIENT's `RodID`
-   selector isolates that instance's responses.
+   unset/blank `rod-id` to `<app>.<instanceNo>.<slot>`: `spring.application.name`, the instance number
+   (parsed from this pod/container's host name: the StatefulSet ordinal in k8s, a `hostname: <app>-N` in
+   Docker) and the slot-id. **The rule: a rod-id is unique per slot within a bus.** Each replica owns a
+   distinct rod-id, and so does each slot one process uses on the same bus. A CLIENT's `RodID` selector then
+   picks up only that leg's responses. Without the slot, two CLIENT legs of one process on one shared
+   response node would select the same `RodID` and take each other's answers. A rod-id set by hand must keep
+   the same rule.
 4. **Resolve the x-rod by `rod-class`** -- a bare name resolves under `messaging.xrod.impl` (a built-in), a
    dotted value is a full class name (any custom `IXRod`). To run a service **without** a bus, name
    `rod-class: XRodDisabled` explicitly -- there is no silent fallback: an undeclared / unbuilt bus key
@@ -208,7 +211,7 @@ routine drives the R&R node merge below. `bus-id` / `slot-id` are not in `raw`, 
 
 An x-rod's effective wire is resolved across three levels, all by the same per-group overlay:
 
-1. **Leg x-rod params** -- the scalar knobs + identity (rod-id default = the per-instance id `<app>.<instanceNo>`).
+1. **Leg x-rod params** -- the scalar knobs + identity (rod-id default = `<app>.<instanceNo>.<slot>`, unique per slot within a bus).
 2. **Transport params** -- the `transport` group (provider / endpoint / destination / `params`);
    a service-ref override replaces this group whole.
 3. **Node params** (R&R only) -- for a two-node leg, `XRodRR` refines the base `transport` with the
@@ -482,7 +485,7 @@ per-instance id with no code:
 ```yaml
 transport:
   params:
-    jms.clientID: ${rod-id}     # ActiveMQ -> e.g. billing.0   (client.id: ${rod-id} for Kafka)
+    jms.clientID: ${rod-id}     # ActiveMQ -> e.g. billing.0.orders   (client.id: ${rod-id} for Kafka)
 ```
 
 **Where a vendor has more than one place to put a setting.** ActiveMQ parses one broker URI, Kafka takes one
@@ -916,7 +919,7 @@ interface IXRod {
     void    shutdown();
     default boolean isEnabled();           // default true; only XRodDisabled is false
     default TransportHealth health();      // default UP; XRod -> worst leg; XRodInProcessKeep -> keep datasource
-    default String rodId();                // the leg's <app>.<instanceNo>; null for in-process/disabled/info
+    default String rodId();                // the leg's <app>.<instanceNo>.<slot>; null for in-process/disabled/info
     void    transmit(RodEvent event);   // send a pre-built event out the transmit leg
     void    receive(RodEvent event);    // apply an arrived event on the bounded receive pool
 }

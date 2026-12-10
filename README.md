@@ -145,7 +145,7 @@ Herald needs Armoury's `armoury-utils`, so both registries are listed. Maven fet
       <tr></tr>
       <tr>
         <td style="width: auto; white-space: nowrap;"><b>herald-messaging</b></td>
-        <td style="width: 100%;"><img src="./doc/logo/messaging.svg" alt="messaging logo" valign="middle" height="32"></td>
+        <td style="width: 100%;"><img src="./doc/logo/herald.5.svg" alt="messaging logo" valign="middle" height="32"></td>
       </tr>
     </table>
     The framework. A service asks the <code>MessagingBus</code> facade for the x-rod of a named bus,

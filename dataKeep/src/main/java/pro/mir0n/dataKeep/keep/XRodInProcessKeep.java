@@ -25,7 +25,7 @@ import pro.mir0n.messaging.transport.TransportHealth;
 import pro.mir0n.messaging.xrod.impl.XRodInProcess;
 
 /** The in-process keep x-rod: a generic {@link XRodInProcess} that applies each transmitted event to its own
- *  dedicated DB pool via a config-named {@link IKeepDirector}. AuditBusBridge.transmit() (or any producer) feeds
+ *  dedicated DB pool via a config-named {@link IKeepDirector}. A producer (for example a commit bridge) feeds
  *  the in-process pool, which applies the event. The OWNER of an in-process keep leg. */
 public final class XRodInProcessKeep extends XRodInProcess {
 

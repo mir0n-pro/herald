@@ -198,7 +198,7 @@ question:
 - **full past `putAwaitMs`** (default 10s) -- the item is dropped. The audit legs run `feed-capacity: 4096`
   with no `feed-await-ms`, so this is the exit a broker outage arrives at once the feed fills.
 - **stopped** -- `MessagingBus.close()` runs on `ContextClosedEvent`, BEFORE bean destruction, so the feed can
-  be closed while requests are still committing. `AuditBusBridge` transmits AFTER the business transaction
+  be closed while requests are still committing. `CommitBridge` transmits AFTER the business transaction
   commits, so a drop here means the row exists and its audit record does not.
 
 Dropping is not itself the problem -- a fan-out has no acknowledgement by nature
@@ -209,7 +209,7 @@ does what, uniformly, and whether "stopped at shutdown" is a drain rather than a
 **Why the audit leg is the one still on the shedding default -- and why that is right (2026-08-24, round 3 M2).**
 Every other producer leg sets `feed-await-ms: 0` with a comment calling the 10-second default "silent,
 unrecoverable loss": the KC leg on enyMan and keySmith, the entity broadcast on enyMan, mesnie and pacMan.
-The audit leg does not, and copying them there would be wrong -- `AuditBusBridge` flushes on `afterCommit`, so
+The audit leg does not, and copying them there would be wrong -- `CommitBridge` flushes on `afterCommit`, so
 holding the producer would stall a request thread and its database connection AFTER the business transaction
 committed. Blocking commerce to record history is the greater harm, and that channel already accepts loss by
 configuration (`transport.params.persistent` absent = NON_PERSISTENT).
@@ -403,7 +403,7 @@ straightforward extension (see *The ladder* below).
 
 **It is invisible to the bus client.** The application keeps calling `transmit` / `setWorker` on `IXRod`;
 the fan-out on send and the arbitration on receive live inside the x-rod, between `AXRod`,
-`RodTransportAdapter` and `ITransportProvider`. `EntityBusAdapter`, `AuditBusBridge` and the rest are
+`RodTransportAdapter` and `ITransportProvider`. `EntityBusAdapter`, `CommitBridge` and the rest are
 untouched. Only the topology gains a second channel.
 
 **Nothing is removed and nothing is replaced -- this ADDS an option.** Every existing leg keeps working

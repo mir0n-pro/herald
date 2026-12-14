@@ -247,7 +247,7 @@ required leg config -- see the facade), `configure` (PREPARE), `init(name, devLo
 - **`transmit(event)`** -- the single entry point: it puts a pre-built `RodEvent` (already carrying its
   `msgType`) on the feed. The x-rod is a pure relay -- it does NOT buffer in a transaction or stamp times.
   The producer builds the event and calls `transmit`; a producer that needs transactional ordering (buffer
-  inside the transaction, flush after commit, stamp one time) does that on its own side, then `transmit`s.
+  inside the transaction, flush after commit, stamp one time) uses the [commit bridge](#the-commit-bridge).
 - The **feed** is a `BoundedQueueRig<RodEvent>` of depth `feed-capacity`; its single worker (the feed / tx
   worker) is the ONLY sender. It stamps the stable `ApplMsgID` once, then OWNS the send: `encode` the event
   to the transport's concrete unit ONCE, then `dispatch` it -- driving the **session-sublayer** hooks at each
@@ -259,6 +259,33 @@ required leg config -- see the facade), `configure` (PREPARE), `init(name, devLo
   `this::receive` and the publisher is run on an async pool sized from `publisher-pool` (`{ size, mode }`) -- i.e.
   **feed -> bounded pool -> publish**, asynchronous pooled publishing; for an in-process x-rod it is
   `this::receive` looping back to the receive worker.
+
+#### The commit bridge
+
+A service that changes a row and reports the change has two steps: the database commit and the send. If it sends first
+and the transaction is rolled back, the receiver gets a change that never happened. `CommitBridge` (package
+`messaging.bridge`) sends after the commit.
+
+- **`post(op, kind, entityId, subId, source)`** takes the changed row as an `IMappable`. The row gives its fields
+  (`fillMap`) and its change number (`getChangeNo`). On a DELETE the body is empty, and the change number is still sent.
+- Inside a transaction, the events wait. After the commit they are all sent, with one `actionTime`. After a rollback
+  they are dropped.
+- With no active transaction, `post` sends at once.
+- The service gives the bridge three things when it creates it: the x-rod, the message type, and an `IEventContext`.
+  The context supplies the correlation id, the request id, and the user id. The bridge reads them at the send.
+
+```java
+ICommitBridge audit = new CommitBridge(MessagingBus.getInstance().getXRod("esquire.audit"), "UA", context);
+audit.post(RodEvent.Op.UPDATE, row.getKind(), row.getId(), null, row);
+```
+
+The send is not part of the transaction. If the process stops between the commit and the send, the row exists and the
+event does not.
+
+A separate transaction inside another one (`REQUIRES_NEW`) is not supported. Its events can go out with the outer
+transaction, even when the inner one was rolled back.
+
+The bridge uses Spring's transaction synchronization. `spring-tx` is a provided dependency, so the service brings it.
 
 #### Receive leg
 
@@ -923,6 +950,13 @@ interface IXRod {
     void    transmit(RodEvent event);   // send a pre-built event out the transmit leg
     void    receive(RodEvent event);    // apply an arrived event on the bounded receive pool
 }
+interface ICommitBridge {              // package messaging.bridge; CommitBridge(IXRod, String msgType, IEventContext)
+    boolean isEnabled();               // false when the leg is off
+    void post(RodEvent.Op op, int kind, String entityId, String subId, IMappable source);
+    void post(RodEvent.Op op, int kind, String entityId, String subId, Map<String,Object> body, Long changeNo);
+}
+interface IMappable     { void fillMap(Map<String,Object> body);  default Long getChangeNo(); }
+interface IEventContext { String correlationId();  String requestId();  String uid(); }
 abstract class AXRod implements IXRod { /* the feed + worker-pool engine; XRod and the in-process XRodInProcess extend it */ }
 enum Role { CLIENT, SERVER }
 enum TransportHealth { UP, DOWN, UNKNOWN }   // a leg's connection health; worst(a,b) folds two legs

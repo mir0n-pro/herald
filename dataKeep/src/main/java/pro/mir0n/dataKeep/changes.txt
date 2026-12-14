@@ -1,5 +1,12 @@
 herald dataKeep library -- pro.mir0n.dataKeep
 
+12/14/2026 mir0n  v2.0.2 -- a keep's SQL from several jars; the commit bridge
+keep.KeepApplier
+  - v2.0.2 -- the constructor reads the SQL files of its dialect before it builds the pool
+keep.KeepSqlStore
+  - v2.0.2 -- reads every META-INF/<group>/<dialect>.xml on the classpath as one set; a key found twice fails the
+    load, the key and both files in the message; read(dialect) added
+
 10/22/2026 mir0n  v2.0.1 -- the keep meters and trace mark named after Herald
 keep.RodEventDbWriter
   - the meters herald.keep.write.total / herald.keep.write.duration (were esq.biz.keep.write.*), the trace

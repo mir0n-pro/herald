@@ -1,5 +1,15 @@
 herald messaging framework classes -- pro.mir0n.messaging
 
+12/14/2026 mir0n  v2.0.2 -- a keep's SQL from several jars; the commit bridge
+bridge.ICommitBridge  (new)
+  - v2.0.2 -- created: isEnabled(), post() with an IMappable or with a ready body and a change number
+bridge.CommitBridge  (new)
+  - v2.0.2 -- created from Esquire's AuditBusBridge: the message type and the IEventContext are constructor arguments
+bridge.IMappable  (new)
+  - v2.0.2 -- created: fillMap(), getChangeNo() (from Esquire's common backend.jpa)
+bridge.IEventContext  (new)
+  - v2.0.2 -- created: correlationId(), requestId(), uid()
+
 12/09/2026 mir0n  v2.0.2 -- a rod-id per slot; the retry meters by slot
 MessagingBus
   - v2.0.2 -- the default rod-id is <app>.<instanceNo>.<slot> (rodIdDefault(slotId))

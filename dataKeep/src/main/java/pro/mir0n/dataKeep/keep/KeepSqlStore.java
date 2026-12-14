@@ -13,6 +13,8 @@
  *                   so a new vendor is a dropped-in file, not an engine change. A keep loads the group it was
  *                   configured with (audit -> META-INF/audit). The store knows nothing of any specific use.
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.dataKeep -> pro.mir0n.dataKeep
+ * 12/13/2026 mir0n  v2.0.2 -- reads every META-INF/<group>/<dialect>.xml on the classpath as one set; a key found
+ *                   twice fails the load, the key and both files in the message; read(dialect) added
  */
 package pro.mir0n.dataKeep.keep;
 
@@ -22,10 +24,16 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.InputStream;
+import java.net.URI;
+import java.net.URL;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -33,9 +41,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@code META-INF/<group>/<dialect>.xml} ({@code <statement key="...">SQL</statement>}); the {@code key}
  * matches the kind->key map a keep's director supplies, the statement text uses {@code :named} params bound
  * by {@link RodEventDbWriter}. The dialect is a key, not a fixed pair: a vendor/profile label is normalized
- * to a dialect token by {@link #dialectOf} and the matching {@code <dialect>.xml} is loaded on first use, so
+ * to a dialect token by {@link #dialectOf} and the matching {@code <dialect>.xml} is loaded once, so
  * a new vendor is a dropped-in resource file (and JDBC driver), no code change. Generic: any keep that writes
- * a DB sink loads its own group.
+ * a DB sink loads its own group. The group may be spread over several jars: every {@code <dialect>.xml} of it on
+ * the classpath is read, and a key found twice fails the load.
  */
 public final class KeepSqlStore {
 
@@ -88,6 +97,11 @@ public final class KeepSqlStore {
         return ret;
     }
 
+    /** Reads the files of {@code dialect} now, so a key that is in two of them fails here and not at the first write. */
+    public void read(String dialect) {
+        statements(dialect);
+    }
+
     /** True iff this classpath ships SQL for the key in the given {@code dialect}. */
     public boolean has(String dialect, String key) {
         return statements(dialect).containsKey(key);
@@ -95,24 +109,44 @@ public final class KeepSqlStore {
 
     /** The (cached) statement map for a dialect; loaded on first use. A missing resource yields an empty map. */
     private Map<String, String> statements(String dialect) {
-        return byDialect.computeIfAbsent(dialect, d -> load("/META-INF/" + group + "/" + d + ".xml"));
+        return byDialect.computeIfAbsent(dialect, d -> load(KeepSqlStore.class.getClassLoader(), "META-INF/" + group + "/" + d + ".xml"));
     }
 
-    /** Load a resource into a key -> statement map. A missing resource yields an empty map. */
-    private static Map<String, String> load(String resource) {
+    /** Every resource of this name on the classpath, as one key -> statement map. None yields an empty map. */
+    static Map<String, String> load(ClassLoader loader, String resource) {
         Map<String, String> ret = new LinkedHashMap<>();
-        try (InputStream in = KeepSqlStore.class.getResourceAsStream(resource)) {
-            if (in != null) {
-                Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in);
-                NodeList stmts = doc.getElementsByTagName(ELEM_STATEMENT);
-                for (int i = 0; i < stmts.getLength(); i++) {
-                    Element e = (Element) stmts.item(i);
-                    ret.put(e.getAttribute(ATTR_KEY).trim(), e.getTextContent().trim());
-                }
+        try {
+            //xxx: a set, as text: a classpath that names one jar twice gives its file twice
+            Set<String> urls = new LinkedHashSet<>();
+            for (URL url : Collections.list(loader.getResources(resource))) {
+                urls.add(url.toExternalForm());
+            }
+            Map<String, String> origin = new HashMap<>();
+            for (String url : urls) {
+                addStatements(url, ret, origin);
             }
         } catch (Exception e) {
             throw new IllegalStateException("cannot load keep SQL resource: " + resource, e);
         }
         return ret;
+    }
+
+    private static void addStatements(String url, Map<String, String> statements, Map<String, String> origin)
+            throws Exception {
+        try (InputStream in = URI.create(url).toURL().openStream()) {
+            Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in);
+            NodeList stmts = doc.getElementsByTagName(ELEM_STATEMENT);
+            for (int i = 0; i < stmts.getLength(); i++) {
+                Element e = (Element) stmts.item(i);
+                String key = e.getAttribute(ATTR_KEY).trim();
+                //xxx: the classpath order is not ours: with two statements for one key either could win
+                if (statements.containsKey(key)) {
+                    throw new IllegalStateException("keep SQL key '" + key + "' is in " + origin.get(key)
+                            + " and in " + url);
+                }
+                statements.put(key, e.getTextContent().trim());
+                origin.put(key, url);
+            }
+        }
     }
 }

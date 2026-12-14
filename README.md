@@ -47,13 +47,13 @@ This builds the jars and installs them into the local Maven repository:
 
 | Maven coordinates | What it is |
 |---|---|
-| `pro.mir0n:herald-messaging:2.0.1` | The framework: the facade, the catalog, the x-rod engine, and the transport interface |
-| `pro.mir0n:herald-datakeep:2.0.1` | The keep: writes what the bus carries into a database |
-| `pro.mir0n:herald-tp-activemq:2.0.1` | The transport for ActiveMQ: queues and topics |
-| `pro.mir0n:herald-tp-kafka:2.0.1` | The transport for Kafka: topics |
-| `pro.mir0n:herald-tp-redis:2.0.1` | The transport for Redis Streams: sending only |
-| `pro.mir0n:herald-tp-sqns:2.0.1` | The transports for Amazon SQS (queues) and Amazon SNS (topics) |
-| `pro.mir0n:herald-tp-kinesis:2.0.1` | The transport for Amazon Kinesis: streams |
+| `pro.mir0n:herald-messaging:2.0.2` | The framework: the facade, the catalog, the x-rod engine, and the transport interface |
+| `pro.mir0n:herald-datakeep:2.0.2` | The keep: writes what the bus carries into a database |
+| `pro.mir0n:herald-tp-activemq:2.0.2` | The transport for ActiveMQ: queues and topics |
+| `pro.mir0n:herald-tp-kafka:2.0.2` | The transport for Kafka: topics |
+| `pro.mir0n:herald-tp-redis:2.0.2` | The transport for Redis Streams: sending only |
+| `pro.mir0n:herald-tp-sqns:2.0.2` | The transports for Amazon SQS (queues) and Amazon SNS (topics) |
+| `pro.mir0n:herald-tp-kinesis:2.0.2` | The transport for Amazon Kinesis: streams |
 
 ### Using the published jars
 

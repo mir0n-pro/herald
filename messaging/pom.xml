@@ -61,6 +61,14 @@
             <scope>provided</scope>
         </dependency>
 
+        <!-- Spring transactions: CommitBridge sends after the commit. Provided: a service that uses it has
+             transactions already; one that does not never loads the class. -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+            <scope>provided</scope>
+        </dependency>
+
         <!-- spring-test (MockEnvironment) for the catalog binding test. -->
         <dependency>
             <groupId>org.springframework</groupId>

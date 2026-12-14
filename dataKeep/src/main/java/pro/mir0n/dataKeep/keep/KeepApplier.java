@@ -27,6 +27,7 @@
  *                   .setMetricRegistry, so this OWN (non-Spring) keep pool reports its hikaricp_* meters
  *                   alongside the services' Spring-managed pools.
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.dataKeep -> pro.mir0n.dataKeep
+ * 12/13/2026 mir0n  v2.0.2 -- the constructor reads the SQL files of its dialect before it builds the pool
  */
 package pro.mir0n.dataKeep.keep;
 
@@ -63,8 +64,11 @@ public final class KeepApplier implements AutoCloseable {
     // is NOT a Spring-managed DataSource and so is invisible to Boot's auto-instrumentation) still reports.
     public KeepApplier(KeepDataSourceParams ds, KeepSqlStore sql, Map<Integer, String> kindToSqlKey, Logger devLog,
                        Object metricRegistry) {
+        String dialect = KeepSqlStore.dialectOf(ds.url());
+        //xxx: before the pool: when the SQL files are refused there is no pool to close
+        sql.read(dialect);
         this.dataSource = buildPool(ds, metricRegistry);
-        RodEventDbWriter writer = new RodEventDbWriter(dataSource, KeepSqlStore.dialectOf(ds.url()), sql, ds.queryTimeoutSeconds());
+        RodEventDbWriter writer = new RodEventDbWriter(dataSource, dialect, sql, ds.queryTimeoutSeconds());
         RodEventRepoRegistry registry = new RodEventRepoRegistry();
         kindToSqlKey.forEach((kind, sqlKey) -> registry.register(kind, e -> writer.applyEvent(sqlKey, e)));
         this.applier = registry.applier(devLog);

@@ -172,6 +172,59 @@ to build the item, and it is worth doing properly rather than in pieces: the ful
 per-worker filters, in-order dispatch on one thread) including the framework-side subscription language for
 transports with no server-side selector.
 
+**The language of the client-side filter: a part of the JMS message selector.** JMS defines one selector syntax for all its
+brokers, a subset of the SQL-92 conditions. ActiveMQ reads it already. So the same subscription text works everywhere: a
+JMS broker gets it as it is, and on a medium with no filter of its own Herald applies it in code.
+
+Today `SelectingReceiver` reads `=`, `<>`, `!=`, `IN` and `NOT IN` with quoted values, joined by `AND`. It refuses `OR`,
+parentheses, and plain numbers. Two servers on one slot need all three:
+`SlotID = 'biz' AND ((EntityKind = 1 OR EntityKind = 2) OR MsgType = '1')`.
+
+The plan is a small parser of our own, as a separate jar in [Armoury](https://github.com/mir0n-pro/armoury):
+`armoury-selector`. It knows nothing about a bus. It reads the text once and makes a tree of conditions, and then it
+answers for each map of header fields:
+
+```java
+public interface ISelector {
+    /** True when the header fields match the selector. */
+    boolean hit(Map<String, Object> header);
+}
+```
+
+- **A wrong selector fails when the object is made,** at the open of the leg, and never at a message.
+- **The object does not change,** so all threads of a leg can use the same one.
+- **The jar has no dependencies.**
+- `SelectingReceiver` stays, without a parser of its own: it calls `hit` and drops the message or passes it on. The filter of
+  each worker, above, can use the same jar.
+
+The rules of the language:
+
+- **What it reads:** `=`, `<>`, `AND`, `OR`, parentheses, `IN`, `NOT IN`, quoted text, and plain numbers. The full JMS syntax
+  is not needed.
+- **What it refuses:** everything else, and the leg does not start, as today.
+- **`IN` is for text only.** JMS says so, and ActiveMQ refuses numbers there. For numbers, use `OR`.
+- **A missing field never matches,** also with `<>` and `NOT IN`. That is the JMS rule. Today's filter lets such a message
+  pass, and this has to change with the parser.
+- **`!=` is not in the JMS standard.** Use `<>` in a subscription that has to work on every medium.
+- **Only the header fields are read.** The body stays an unread string in the field `Text` until the message has passed.
+- **A number arrives as a number.** The drivers for SQS, SNS and Kinesis send the header fields as JSON, and JSON keeps the
+  type of `EntityKind`. The tests of the drivers have to hold this.
+
+**Why not a ready library.** `artemis-selector` of Apache Artemis (Apache 2.0) has the full syntax and works without a
+broker. It brings 10 jars, 3.3 MB in all, Netty among them. It fits as a reference in the unit tests: the same selector and
+message go through both parsers, and the answers must be equal. Speed is not a reason for either of them: both take
+nanoseconds for a message.
+
+**The order of the releases.** Armoury first, then Herald on the new Armoury version. The syntax that the jar reads is
+documented in Armoury and stays stable, because other products can use it.
+
+**The price.** On a fan-out medium every server of a slot receives all messages of the slot and drops the ones that are not
+its own. The filter saves the work on a message, not its delivery.
+
+**The limit: only for a fan-out medium.** A queue such as SQS gives each message to one reader. If that reader drops it, the
+message is lost for the server it was meant for. There the servers need a queue each. Two instances of one server on a
+fan-out medium are another question: item 27.
+
 ---
 
 ## 5. Full set of messaging-path resilience patterns (beyond `send-retry`)
@@ -1054,6 +1107,46 @@ filled in. A version bump is one line in the parent.
 
 The cost: the parent is published again at every version, and the per-project version properties are gone.
 Every project moves on one number.
+
+---
+
+## 27. The requester picks the server instance: the protocol for master-slave services
+
+**The goal.** A master-slave setup of a service: the master serves the requests, and a slave takes over when the master
+fails. The same protocol can also share the requests between equal instances.
+
+**Today.** The broker picks. On a queue, the instances of a server share the requests, and the broker gives each request
+to one of them. The client knows neither the instances nor which one took its request. It also cannot see a server that is
+gone (item 1).
+
+**Why it is not enough on a fan-out medium.** There every consumer gets every message. A subscription, at the broker or on
+the client side (item 4), keeps the servers of different kinds apart. It does not keep apart two instances of ONE server:
+both would run the same request.
+
+**The fuller form.** The client chooses the instance, and the request carries its address.
+
+- The client knows the server instances on the slot.
+- It keeps the connection to each one alive, with a TestRequest addressed to that instance. An instance that does not
+  answer in time is out of the choice until it answers again.
+- With a master and slaves, it sends the requests to the master. With equal instances, it sends them to the live ones in
+  turn.
+- If the chosen instance fails, the request goes to another one: to a slave, or to the next equal instance.
+
+**What else it gives.**
+
+- The client's health says "a server answers", not only "I can send" (item 1).
+- Several servers on one slot can each have `alive` on. Today they share the TestRequests, and an idle client is the only
+  one that sends them. A server that gets none reads DOWN, although nothing is wrong with it.
+
+**What it costs.** A protocol of its own: how an instance appears, how it leaves, and what the client does in between. The
+client keeps a state for every instance.
+
+**Open: who is the master.** With several clients, all of them must pick the same master. If one client loses its connection
+to a master that is alive, two instances serve at the same time.
+
+**Open: the redirect.** No answer does not mean that the request did not run. The answer may be late or lost. A read can go
+to another instance. A write can run twice. The guard of item 14 does not cover this, because its set belongs to one
+instance and the redirect goes to another. The reply timeout and the list of pending requests come from item 9.
 
 ---
 

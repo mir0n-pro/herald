@@ -25,6 +25,7 @@
  *                   receive leg consumes; the default ignores the subscription (R&R / non-transport rods too).
  *                   rodId() default null added -- the leg's <app>.<instanceNo>, null for in-process/disabled/info
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
+ * 12/29/2026 mir0n  v2.0.3 -- setWorker(subscription, worker) javadoc: an R&R SERVER applies the subscription within its slot
  */
 package pro.mir0n.messaging;
 
@@ -71,10 +72,11 @@ public interface IXRod {
      *  narrows what this leg consumes (e.g. {@code "EventType = 'I'"}). The {@code subscription} is the caller's
      *  predicate ALONE -- own-exclusion is NOT part of it: a rod that runs both legs on ONE shared connection lets
      *  the broker's {@code noLocal} (a transport param) drop the connection's own publications. Not a DURABLE
-     *  subscription -- a plain selector, and the receive consumer is re-opened only when the selector CHANGES. Only
-     *  the single-node broadcast x-rod ({@link pro.mir0n.messaging.xrod.impl.XRod}) applies it; the selector
-     *  syntax does not apply to R&R (which already selects by rod-id / slot-id), so an R&R rod logs a warning and
-     *  ignores it; a non-transport rod ignores it. Default: ignore the subscription, just set the worker. */
+     *  subscription -- a plain selector, and the receive consumer is re-opened only when the selector CHANGES. The
+     *  single-node broadcast x-rod ({@link pro.mir0n.messaging.xrod.impl.XRod}) applies it alone. An R&R SERVER
+     *  applies it within its slot, and still takes every TestRequest: several servers can share one slot, and their
+     *  subscriptions must not overlap. An R&R CLIENT selects by its rod-id, so it logs a warning and ignores it; a
+     *  non-transport rod ignores it. Default: ignore the subscription, just set the worker. */
     default void setWorker(String subscription, Consumer<RodEvent> worker) {
         setWorker(worker);
     }

@@ -53,9 +53,9 @@
    Herald is a single Product but it has a set of projects.
    They might have their own versioning
 -->
-        <revision>2.0.2</revision>
+        <revision>2.0.3</revision>
 <!--
-        <herald.version>2.0.2</herald.version>
+        <herald.version>2.0.3</herald.version>
         <messaging.version>${herald.version}</messaging.version>
         <dataKeep.version>${herald.version}</dataKeep.version>
         <tp.version>${herald.version}</tp.version>

@@ -13,6 +13,7 @@ import pro.mir0n.messaging.CapturingTransportProvider;
 import pro.mir0n.messaging.catalog.Role;
 import pro.mir0n.messaging.catalog.XRodParams;
 import pro.mir0n.messaging.xrod.impl.XRod;
+import pro.mir0n.messaging.xrod.impl.XRodRR;
 
 import java.util.Map;
 
@@ -59,6 +60,46 @@ class XRodSubscriptionSelectorTest {
         rod.setWorker(null, e -> { });   // null subscription == the base selector -> nothing changes
         assertThat(CapturingTransportProvider.openConsumerOnCount.get()).isEqualTo(1);   // NOT re-opened -- worker just attached
         assertThat(CapturingTransportProvider.lastConsume.selector()).isNull();
+        rod.shutdown();
+    }
+
+    @Test
+    void server_narrowsItsSlot_andStillTakesTheTestRequest() {
+        CapturingTransportProvider.reset();
+        XRodRR rod = new XRodRR();
+        rod.configure(leg(), Role.SERVER, new ObjectMapper());
+        rod.init("rr", null);
+        assertThat(CapturingTransportProvider.lastConsume.selector()).isEqualTo("SlotID = 'test-slot'");
+
+        rod.setWorker("EntityKind = 1 OR EntityKind = 2", e -> { });
+        assertThat(CapturingTransportProvider.lastConsume.selector())
+                .isEqualTo("SlotID = 'test-slot' AND ((EntityKind = 1 OR EntityKind = 2) OR MsgType = '1')");
+        rod.shutdown();
+    }
+
+    @Test
+    void server_withoutSubscription_keepsTheWholeSlot() {
+        CapturingTransportProvider.reset();
+        XRodRR rod = new XRodRR();
+        rod.configure(leg(), Role.SERVER, new ObjectMapper());
+        rod.init("rr", null);
+        int opened = CapturingTransportProvider.openConsumerCount.get();
+
+        rod.setWorker(null, e -> { });
+        assertThat(CapturingTransportProvider.openConsumerCount.get()).isEqualTo(opened);
+        assertThat(CapturingTransportProvider.lastConsume.selector()).isEqualTo("SlotID = 'test-slot'");
+        rod.shutdown();
+    }
+
+    @Test
+    void client_ignoresTheSubscription() {
+        CapturingTransportProvider.reset();
+        XRodRR rod = new XRodRR();
+        rod.configure(leg(), Role.CLIENT, new ObjectMapper());
+        rod.init("rr", null);
+
+        rod.setWorker("EntityKind = 1", e -> { });
+        assertThat(CapturingTransportProvider.lastConsume.selector()).isEqualTo("RodID = 'test.0'");
         rod.shutdown();
     }
 }

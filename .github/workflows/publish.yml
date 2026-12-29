@@ -1,11 +1,12 @@
 # Herald -- publish the jars to GitHub Packages (Maven).
-# Runs when a version tag is pushed, or by hand. GitHub Packages takes a version once: publishing the
-# same version again is refused, so a fix ships as a new version.
+# Runs when a version tag is pushed, or by hand from any branch. GitHub Packages takes a version once, so a
+# version that is already there is removed first (jar-remove.ps1) and published again. A project that keeps
+# a Maven cache still has the older jars then.
 #
 # Herald builds on Armoury, read from Armoury's own package registry. The workflow's GITHUB_TOKEN can
 # only reach THIS repository's packages, so reading Armoury uses the repository secret GHCR_TOKEN:
 # the same personal access token (classic) the Esquire image pushes use; its packages scope covers
-# the Maven registry too.
+# the Maven registry too. The remove needs its scope delete:packages.
 name: Publish
 
 on:
@@ -52,8 +53,27 @@ jobs:
           </settings>
           EOF
 
-      - name: Build, test, and deploy
-        run: mvn -B -ntp deploy -DdeployAtEnd=true
+      - name: Check that the token can remove what is published
+        shell: pwsh
+        run: ./jar-remove.ps1 -Check
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Build and test
+        run: mvn -B -ntp clean verify
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Remove the version when it is already there
+        shell: pwsh
+        run: ./jar-remove.ps1
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+
+      # deployAtEnd: all jars or none.
+      - name: Publish the jars
+        run: mvn -B -ntp deploy -DskipTests -DdeployAtEnd=true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}

@@ -404,6 +404,14 @@ A specialised `XRod` for an R&R leg. The base transceiver is unchanged; only two
     to the base single transport.
 - **`consumeSelector(role, identity)`** -- `CLIENT` -> `RodID = '<rod-id>'` (an instance consumes only its
   own replies); `SERVER` -> `SlotID = '<slot-id>'` (its own service's requests off a possibly-shared node).
+- **`setWorker(subscription, worker)`**: a `SERVER` narrows its slot by the subscription. The selector is then
+  `SlotID = '<slot-id>' AND ((<subscription>) OR MsgType = '1')`. So several servers can share one slot, each with its own
+  requests. A `CLIENT` ignores the subscription with a warning, because it selects by its rod-id.
+  - The subscriptions of the servers on one slot must not overlap. Herald does not check it.
+  - A request that no subscription matches is not served. The client learns it only from its own timeout.
+  - `MsgType = '1'` is the TestRequest: it has no entity fields, so no subscription would match it. The servers of the slot
+    share the TestRequests, and one of them takes each. A server that gets none reads `DOWN` when its `alive` is on, so
+    set `alive: false` for such servers. The clients keep `alive` on.
 
 #### `XRodInProcess` -- generic in-process
 
@@ -550,8 +558,9 @@ different nodes (request vs response), so it keeps two connections and never set
 A receive leg can also carry a broker-side **subscription selector**: `setWorker(subscription, worker)` narrows
 what the leg consumes to the caller's predicate (e.g. `EventType = 'I'`) -- the own-exclusion stays the
 transport's `noLocal`, NOT folded into the subscription. It is a plain selector (not a durable subscription),
-and the consumer is re-opened only when the selector changes. Only the single-node broadcast `XRod` applies it;
-an R&R rod (which already selects by rod-id / slot-id) warns and ignores it.
+and the consumer is re-opened only when the selector changes. The single-node broadcast `XRod` applies it alone. An
+R&R `SERVER` applies it within its slot (see [`XRodRR`](#xrodrr----requestresponse-two-nodes)). An R&R `CLIENT` warns and ignores it.
+Write it for the broker: ActiveMQ takes `EntityKind = 1 OR EntityKind = 2`, and refuses `IN` with numbers.
 
 #### When the vendor filters nothing
 
@@ -940,7 +949,7 @@ interface IXRod {
     default void validate(XRodParams params);                                     // fail-fast on the required leg config
     void    configure(XRodParams params, Role role, ObjectMapper objectMapper);   // PREPARE
     void    setWorker(Consumer<RodEvent> worker);                                 // set/reset the receive callback
-    default void setWorker(String subscription, Consumer<RodEvent> worker);       // + a broker-side subscription selector (XRod only; R&R warns + ignores)
+    default void setWorker(String subscription, Consumer<RodEvent> worker);       // + a broker-side subscription selector (XRod, R&R SERVER; an R&R CLIENT warns + ignores)
     void    init(String name, Logger devLog);                                     // CREATE the legs (paused)
     void    start();                                                              // RUN (engine threads + delivery)
     void    shutdown();

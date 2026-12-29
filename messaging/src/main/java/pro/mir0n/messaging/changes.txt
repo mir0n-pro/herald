@@ -1,5 +1,12 @@
 herald messaging framework classes -- pro.mir0n.messaging
 
+12/29/2026 mir0n  v2.0.3 -- several servers on one slot
+xrod.impl.XRodRR
+  - v2.0.3 -- setWorker(subscription, worker): a SERVER narrows its slot by the subscription and still takes every
+    TestRequest; a CLIENT ignores the subscription with a warning
+IXRod
+  - v2.0.3 -- setWorker(subscription, worker) javadoc: an R&R SERVER applies the subscription within its slot
+
 12/14/2026 mir0n  v2.0.2 -- a keep's SQL from several jars; the commit bridge
 bridge.ICommitBridge  (new)
   - v2.0.2 -- created: isEnabled(), post() with an IMappable or with a ready body and a change number

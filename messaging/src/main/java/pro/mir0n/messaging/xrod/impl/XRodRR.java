@@ -29,6 +29,8 @@
  *                   move to AliveSessionRR)
  * 07/09/2026 mir0n  v1.2.11 -- tracesAliveRoundTrip() overridden to true
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
+ * 12/29/2026 mir0n  v2.0.3 -- setWorker(subscription, worker): a SERVER narrows its slot by the subscription and still takes
+ *                   every TestRequest; a CLIENT ignores the subscription with a warning
  */
 package pro.mir0n.messaging.xrod.impl;
 
@@ -149,15 +151,23 @@ public class XRodRR extends XRod {
         return ret;
     }
 
-    /** R&R already drives its receive selector by rod-id (CLIENT) / slot-id (SERVER) -- a subscription selector does
-     *  NOT apply here. Warn and ignore the subscription; set the worker as the plain overload would. */
+    /** A SERVER narrows its slot by the subscription, so several servers can share one slot, each with its own
+     *  requests. A CLIENT selects by its rod-id only: the subscription is ignored with a warning. */
     @Override
-    public void setWorker(String subscription, Consumer<RodEvent> worker) {
-        if (devLog != null) {
-            devLog.warn("x-rod[{}]: setWorker(subscription) -- a subscription selector does not apply to an R&R rod "
-                    + "(it selects by rod-id / slot-id); subscription '{}' NOT applied", name, subscription);
+    public synchronized void setWorker(String subscription, Consumer<RodEvent> worker) {
+        boolean given = subscription != null && !subscription.isBlank();
+        if (given && role == Role.SERVER) {
+            //xxx: a TestRequest has no entity fields, so no subscription matches it -- without this a SERVER never
+            // answers one, and its leg reads DOWN
+            super.setWorker(consumeSelector(role, identity) + " AND ((" + subscription + ") OR "
+                    + BusConstants.FIELD_MSG_TYPE + " = '" + BusConstants.MSG_TYPE_TEST_REQUEST + "')", worker);
+        } else {
+            if (given && devLog != null) {
+                devLog.warn("x-rod[{}]: setWorker(subscription) -- an R&R CLIENT selects by its rod-id; "
+                        + "subscription '{}' NOT applied", name, subscription);
+            }
+            setWorker(worker);
         }
-        setWorker(worker);
     }
 
     /** R&R: a CLIENT consumes its own responses (filter by rod-id); a SERVER consumes its service's requests

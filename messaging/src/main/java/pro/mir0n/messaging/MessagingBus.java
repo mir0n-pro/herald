@@ -26,6 +26,7 @@
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
  * 10/19/2026 mir0n  v2.0.1 -- the javadoc and the comments name the bus refs herald.<key>.messaging-bus
  * 12/09/2026 mir0n  v2.0.2 -- the default rod-id is <app>.<instanceNo>.<slot> (rodIdDefault(slotId))
+ * 12/29/2026 mir0n  v2.0.3 -- getXRod(busKey, role): the end of the rod for the role
  */
 package pro.mir0n.messaging;
 
@@ -170,6 +171,13 @@ public class MessagingBus implements AutoCloseable {
                     + "did not declare this bus (declare it disabled, rod-class XRodDisabled, to run without it)");
         }
         return rod;
+    }
+
+    /** The end of the rod for {@code busKey} that plays {@code role}. An R&R adapter asks for its own end: with a
+     *  broker that is the rod itself, and in one process the CLIENT and the SERVER share the rod, each with its own
+     *  end. */
+    public IXRod getXRod(String busKey, Role role) {
+        return getXRod(busKey).end(role);
     }
 
     /** START phase: RUN every built rod (engine threads + transport delivery), then start the single idle /

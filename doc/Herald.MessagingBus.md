@@ -66,7 +66,7 @@ end to end.
 |---|---|
 | Public API | `pro.mir0n.messaging` -- `MessagingBus` (the facade), `IXRod`, `RodEvent`, `IRodEventRepo`, `RodEventRepoRegistry`, `BusHealthIndicator`, `TransportHealthIndicator`, `BusConstants` (the FIX-JSON wire constants) |
 | Bus config model + catalog | `messaging.catalog` -- `MessagingBusCatalog`, `MessagingBus` (a catalog bus record), `BusSlot`, `BusNode`, `BusRef`, `BusTransport`, `XRodParams`, `Role` |
-| x-rods | `messaging.xrod` -- `RodEventCodec`, `RodPublisher`, `RodTransportAdapter` -- and `messaging.xrod.impl` -- `AXRod`, `XRod`, `XRodRR`, `XRodInProcess`, `XRodInfo`, `XRodDisabled`, `ISessionSublayer` (the session-sublayer seam), `MsgAudit` (the per-leg message log). The concrete sublayers live in `messaging.xrod.impl.sublayer` -- `SessionSublayerFactory`, `AliveSession` / `AliveSessionRR` (the alive protocol), `SendRetrySublayer` (the producer send-retry). The in-process KEEP x-rod, `XRodInProcessKeep`, ships in the dataKeep library (resolved by `rod-class` like any other). |
+| x-rods | `messaging.xrod` -- `RodEventCodec`, `RodPublisher`, `RodTransportAdapter` -- and `messaging.xrod.impl` -- `AXRod`, `XRod`, `XRodRR`, `XRodInProcess`, `XRodRRInProcess`, `XRodInfo`, `XRodDisabled`, `ISessionSublayer` (the session-sublayer seam), `MsgAudit` (the per-leg message log). The concrete sublayers live in `messaging.xrod.impl.sublayer` -- `SessionSublayerFactory`, `AliveSession` / `AliveSessionRR` (the alive protocol), `SendRetrySublayer` (the producer send-retry). The in-process KEEP x-rod, `XRodInProcessKeep`, ships in the dataKeep library (resolved by `rod-class` like any other). |
 | Transport SPI | `messaging.transport` -- `ITransportProvider`, `TransportProviders`, `TransportMessage`, `TransportPublisher`, `TransportConsumer`, `TransportSettings`, `PublishSettings`, `ConsumeSettings`, `BusIdentity`, `TransportHealth` |
 | Transport drivers | one module per vendor -- `pro.mir0n.tp.<name>.TransportProvider` + an `AutoConfigurationImportFilter` |
 
@@ -112,6 +112,7 @@ lifecycle wiring of its own. A two-phase lifecycle plus a lookup:
 void  init(Environment env, String[] busKeys);   // BUILD: construct every named bus's x-rod, PAUSED (no I/O)
 void  start();                                    // RUN:   open + run every built x-rod (traffic flows now)
 IXRod getXRod(String busKey);                     // hand a built x-rod to a publisher / consumer adapter
+IXRod getXRod(String busKey, Role role);          // the end of the rod that plays the role (R&R adapters)
 void  close();                                    // drain in-flight + shut every x-rod down
 ```
 
@@ -423,6 +424,34 @@ worker locally selects `XRodInProcess`. `XRodInProcess` itself ships in `messagi
 -- `XRodInProcessKeep` (dataKeep) -- extends it: its `init` opens the engine, then sets its own worker, an
 applier built from the leg's `datasource` + `director` blocks, to which the in-process pool loops each
 transmitted event. Resolved by `rod-class` like any x-rod.
+
+#### `XRodRRInProcess`: request/response inside one process
+
+The R&R x-rod for a CLIENT and a SERVER that run in the same process. No broker, no transport, no codec: a queue in
+memory takes the place of the request node.
+
+- **One rod, two ends.** The process declares the bus once and builds one rod. Each adapter asks for its own end with
+  `getXRod(busKey, role)`. With `XRodRR` the same call gives the rod itself, so an adapter does not know which rod is
+  under it, and the setting `rod-class` alone moves a pair of services from the broker into one process.
+- **A request** goes into the queue, and the pool runs the SERVER's worker. The pool has one worker by default, so the
+  requests are served in the order they were sent. More workers (`receiver-pool.size`) give up the order.
+- **An answer** goes straight to the CLIENT's worker, on the thread of the SERVER. It does not go through the queue: the
+  SERVER would wait for room in a queue that only it can empty.
+- **A full queue** waits for `feed-await-ms`, like any other rod: `0` holds the caller and never drops.
+- **A failure in the SERVER's worker** is logged and counted, and the next request goes on. The answer to the CLIENT is the
+  business of the SERVER, the same as over a broker.
+- **What is lost.** The queue lives in the memory of the process. Requests that wait there when the process stops are gone.
+- **The limit: only inside one process.** The bus has no other participant: a client in another process cannot reach this
+  server. A process has one rod for each bus key, so two servers of one bus in the same process are not supported.
+
+```yaml
+- bus-id: orders-in
+  slots:
+    - slot-id: orders
+      x-rod:
+        rod-class: XRodRRInProcess
+        feed-await-ms: 0
+```
 
 #### `XRodInfo` -- log-only
 
@@ -942,6 +971,7 @@ class MessagingBus implements AutoCloseable {           // a per-service SINGLET
     void  init(Environment env, String[] busKeys);      // BUILD every named bus's x-rod, PAUSED (no I/O)
     void  start();                                       // RUN every built x-rod (open transport + run legs)
     IXRod getXRod(String busKey);                        // a built x-rod (THROWS for an unbuilt / undeclared key)
+    IXRod getXRod(String busKey, Role role);             // its end for the role: getXRod(busKey).end(role)
     void  close();                                       // drain in-flight + shut every x-rod down
     Map<String,TransportHealth> health();               // busKey -> connection health (the indicator's source)
 }
@@ -950,6 +980,7 @@ interface IXRod {
     void    configure(XRodParams params, Role role, ObjectMapper objectMapper);   // PREPARE
     void    setWorker(Consumer<RodEvent> worker);                                 // set/reset the receive callback
     default void setWorker(String subscription, Consumer<RodEvent> worker);       // + a broker-side subscription selector (XRod, R&R SERVER; an R&R CLIENT warns + ignores)
+    default IXRod end(Role role);          // the end that plays the role; default: the rod itself (XRodRRInProcess has two)
     void    init(String name, Logger devLog);                                     // CREATE the legs (paused)
     void    start();                                                              // RUN (engine threads + delivery)
     void    shutdown();

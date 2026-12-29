@@ -1,5 +1,14 @@
 herald messaging framework classes -- pro.mir0n.messaging
 
+12/29/2026 mir0n  v2.0.3 -- the client and the server of a request/response bus in one process
+xrod.impl.XRodRRInProcess  (new)
+  - v2.0.3 -- created: the R&R x-rod of one process: an in-memory queue in place of the broker, a CLIENT end and a
+    SERVER end
+IXRod
+  - v2.0.3 -- end(role): the end of the rod that plays the role; by default the rod itself
+MessagingBus
+  - v2.0.3 -- getXRod(busKey, role): the end of the rod for the role
+
 12/29/2026 mir0n  v2.0.3 -- several servers on one slot
 xrod.impl.XRodRR
   - v2.0.3 -- setWorker(subscription, worker): a SERVER narrows its slot by the subscription and still takes every

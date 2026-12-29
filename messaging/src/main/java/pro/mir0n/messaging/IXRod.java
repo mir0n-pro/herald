@@ -26,6 +26,7 @@
  *                   rodId() default null added -- the leg's <app>.<instanceNo>, null for in-process/disabled/info
  * 10/13/2026 mir0n  v2.0.0 -- moved into Herald: package pro.mir0n.esquire.messaging -> pro.mir0n.messaging
  * 12/29/2026 mir0n  v2.0.3 -- setWorker(subscription, worker) javadoc: an R&R SERVER applies the subscription within its slot
+ * 12/29/2026 mir0n  v2.0.3 -- end(role): the end of the rod that plays the role; by default the rod itself
  */
 package pro.mir0n.messaging;
 
@@ -87,6 +88,12 @@ public interface IXRod {
      *  leg's rod-id, so {@code event.rodId().equals(thisRod.rodId())} marks a self-message. */
     default String rodId() {
         return null;
+    }
+
+    /** The end of this rod that plays {@code role}. Default: the rod itself -- a rod on a transport runs one end, the
+     *  other is in another process. A rod that runs the CLIENT and the SERVER in one process has two ends. */
+    default IXRod end(Role role) {
+        return this;
     }
 
     /** CREATE the legs for the role -- a transmit leg (if {@code transmits()}) and/or a receive leg (if

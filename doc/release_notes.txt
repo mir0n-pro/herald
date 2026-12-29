@@ -1,6 +1,11 @@
 Herald 2.0
 Herald -- messaging, dataKeep, tp-activemq, tp-kafka, tp-redis, tp-sqns, tp-kinesis
 
+v2.0.3-2612.2917  v2.0.3 -- the client and the server of a request/response bus in one process
+    :Feature:     a client and a server that run in one process can use a request/response bus without a broker
+    :Doc:         doc\Herald.MessagingBus.md
+    Components:   messaging
+
 v2.0.3-2612.2914  v2.0.3 -- several servers on one slot
     :Feature:     a server of a request/response bus can take only a part of the requests of its slot, so several
                   servers can share one slot
